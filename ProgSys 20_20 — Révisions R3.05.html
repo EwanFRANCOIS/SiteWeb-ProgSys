@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ProgSys 20/20 — Révisions R3.05</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{--bg:#f3efe4;--card:#fffdf6;--ink:#1d2a22;--mute:#5d6b60;--line:#d8d1bc;--acc:#0b7a4b;--acc2:#b4540a;--bad:#b3261e;--code:#16231b;--codeink:#c9f2d6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1511;--card:#16201a;--ink:#e6efe8;--mute:#93a398;--line:#2a3a2f;--acc:#4ade80;--acc2:#f0a04b;--bad:#ff8a80;--code:#08100b;--codeink:#b8f5cb;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1511;--card:#16201a;--ink:#e6efe8;--mute:#93a398;--line:#2a3a2f;--acc:#4ade80;--acc2:#f0a04b;--bad:#ff8a80;--code:#08100b;--codeink:#b8f5cb;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.15;margin:0}
+h1{font-size:clamp(2rem,6vw,3.2rem);font-weight:800}
+h1 em{color:var(--acc);font-style:normal}
+.sub{color:var(--mute);margin:.4rem 0 1rem}
+.prompt::before{content:"$ ";color:var(--acc)}
+nav{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:5;border-bottom:1px solid var(--line)}
+nav button,.btn{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;border-radius:8px;cursor:pointer}
+nav button[aria-selected=true],.btn.pri{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+pre{background:var(--code);color:var(--codeink);padding:14px;border-radius:10px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:10px 0}
+code{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:1px 5px;border-radius:4px;font-size:.88em}
+pre code{background:none;padding:0}
+details{border-top:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:600}
+ul{padding-left:1.2rem;margin:.5rem 0}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;font:inherit;font-size:.9rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px 12px;border-radius:8px;cursor:pointer}
+.opt.ok{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--card))}
+.opt.ko{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
+.exp{margin-top:10px;padding:10px 12px;border-left:3px solid var(--acc2);background:color-mix(in srgb,var(--acc2) 10%,transparent);font-size:.88rem}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.fc{min-height:170px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;font-size:1.05rem;padding:24px}
+.fc small{display:block;color:var(--acc2);margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{font-size:.72rem;color:var(--acc2);text-transform:uppercase;letter-spacing:.08em}
+.hidden{display:none}.ta{width:100%;min-height:190px;font:inherit;font-size:.82rem;line-height:1.5;background:var(--code);color:var(--codeink);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;tab-size:4;resize:vertical}.cok{color:var(--acc)}.cko{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ProgSys <em>20/20</em></h1>
+<p class="sub prompt">R3.05 · fichiers, signaux, make — tout ce qu’il faut pour l’exam</p>
+<div class="card"><div class="row"><span id="stat">Score : 0 / 0</span></div><div class="bar"><i id="pb"></i></div></div>
+<nav role="tablist" id="tabs"></nav>
+<main id="view"></main>
+</div>
+<script>
+const COURS=[
+["Appels système & commutation de contexte",[
+"Un processus tourne en <b>mode utilisateur</b>. Pour un appel système (ou une interruption), le processeur <b>commute en mode noyau</b> : contexte sauvegardé puis restauré au retour.",
+"Un appel système est enveloppé par un <b>wrapper</b> (libc) qui place le numéro d’appel puis déclenche la commutation.",
+"Échec : retour <code>-1</code> et variable globale <code>errno</code> positionnée. Les wrappers du TD (<code>Open, Read, Write…</code> dans <code>nsSysteme</code>) testent ce retour et lèvent une exception.",
+"Noyaux : monolithique (modulaire ou non), micro-noyau, hybride, exo-noyau."]],
+["Fichiers : logique vs physique",[
+"<b>Fichier logique</b> = vue du programme (accès séquentiel, direct, indexé). <b>Fichier physique</b> = blocs alloués sur le disque (adresse = face, cylindre, secteur).",
+"Allocation : <b>contiguë</b> (First Fit / Best Fit, fragmentation), <b>chaînée</b> (bon usage de l’espace, accès à un bloc quelconque lent), <b>indexée</b> (accès constant, taille limitée par l’index).",
+"Disque Unix : bloc de boot, <b>superbloc</b>, <b>table des i-nodes</b>, blocs de données."]],
+["i-node",[
+"Un fichier = exactement un i-node (numéro unique, <code>ls -i</code>). Il contient tout ce que montre <code>ls -l</code> <b>sauf le nom</b> : type, permissions, propriétaire, groupe, compteur de liens, dates, emplacement des blocs.",
+"Table des blocs : 12 accès directs, puis 1 indirect simple (x), double (x²), triple (x³). Avec blocs de 4096 o et adresses de 4 o : x = 1024, taille max ≈ (12 + 1024 + 1024² + 1024³) blocs ≈ <b>4 To</b>."]],
+["stat() et struct stat",[
+"<code>stat(chemin,&amp;buf)</code>, <code>fstat(fd,&amp;buf)</code>, <code>lstat()</code> (ne suit pas les liens symboliques). Retour <code>-1</code> si erreur.",
+"Champs : <code>st_ino, st_mode, st_nlink, st_uid, st_gid, st_size</code> (octets), <code>st_blksize</code> (taille d’E/S), <code>st_blocks, st_atime, st_mtime, st_ctime</code>.",
+"Type : <code>(st_mode &amp; S_IFMT)==S_IFREG</code> ou macros <code>S_ISREG, S_ISDIR, S_ISCHR, S_ISBLK, S_ISFIFO, S_ISSOCK, S_ISLNK</code>. Permissions : <code>S_IRUSR 0400, S_IWUSR 0200, S_IXUSR 0100</code>, idem groupe (040…) et autres (04…)."]],
+["Descripteurs & primitives",[
+"fd : 0 stdin, 1 stdout, 2 stderr. <code>open</code> renvoie le <b>plus petit fd libre</b>. Table des fd (par processus) → table des fichiers ouverts (offset, flags) → table des i-nodes.",
+"<code>open(chemin,flags[,mode])</code> : <code>O_RDONLY O_WRONLY O_RDWR O_CREAT O_EXCL O_TRUNC O_APPEND O_SYNC</code>, combinés avec <code>|</code>. <code>O_CREAT|O_EXCL</code> rend vérification + création <b>atomiques</b> (erreur EEXIST).",
+"<code>ssize_t read(fd,buf,n)</code> / <code>write(fd,buf,n)</code> : renvoient le nb d’octets, <code>-1</code> si erreur. <code>read</code> renvoie 0 en fin de fichier. <code>close(fd)</code>. Sans <code>O_SYNC</code>, un <code>close</code> réussi ne garantit pas l’écriture disque.",
+"<code>lseek(fd,off,SEEK_SET|SEEK_CUR|SEEK_END)</code> ; <code>fcntl(fd,F_GETFL|F_SETFL,…)</code> pour les drapeaux.",
+"<b>unlink</b> : un fichier supprimé reste lisible par les processus qui l’ont déjà ouvert (le noyau libère l’i-node à la fermeture du dernier fd)."]],
+["Signaux : principes",[
+"Mécanisme <b>asynchrone</b> du noyau pour annoncer un événement (31 signaux de base, <code>&lt;signal.h&gt;</code>). Ne jamais utiliser les numéros en dur, utiliser les noms.",
+"Sources : matériel (SIGFPE, SIGSEGV), clavier (Ctrl+C SIGINT, Ctrl+Z SIGTSTP, Ctrl+\\ SIGQUIT), <code>alarm()</code> (SIGALRM), événements (SIGCHLD, SIGPIPE), <code>kill()</code>.",
+"Trois dispositions : <b>SIG_DFL</b>, <b>SIG_IGN</b>, <b>traitant</b> <code>void Derout(int)</code>. <b>SIGKILL, SIGSTOP</b> : ni déroutables ni bloquables ; SIGCONT : non bloquable.",
+"Par défaut ignorés : SIGCHLD, SIGURG, SIGWINCH. Terminaison avec core : SIGFPE, SIGSEGV, SIGSYS, SIGABRT."]],
+["Signaux : sigaction, masques, blocage",[
+"<code>sigaction(num,&amp;Act,&amp;Old)</code> avec <code>sa_handler, sa_mask, sa_flags</code>. Flags : <b>SA_NODEFER</b> (ne pas bloquer le signal pendant son traitant), <b>SA_RESETHAND</b> (retour à SIG_DFL dès l’entrée dans le traitant), <b>SA_RESTART</b> (relance des appels système interrompus).",
+"<code>sigset_t</code> : <code>sigemptyset, sigfillset, sigaddset, sigdelset, sigismember</code>. <code>sigprocmask(SIG_BLOCK|SIG_UNBLOCK|SIG_SETMASK,&amp;set,&amp;old)</code>, <code>sigpending(&amp;set)</code>, <code>raise(sig)</code>.",
+"<b>Ignorer ≠ bloquer</b> : ignorer perd le signal, bloquer le laisse <i>pendant</i> jusqu’au déblocage.",
+"Pendant son traitant, le signal A est bloqué : <b>AAA = AA</b> (un seul pendant mémorisé, pas de file). Un signal B différent peut interrompre le traitant de A.",
+"Traitants : fonctions <b>réentrantes</b> seulement (<code>strtok_r</code>, <code>rand_r</code>…), sauvegarder/restaurer <code>errno</code>, pas d’exception. <code>sleep()</code>/<code>pause()</code> interrompus par un signal (EINTR)."]],
+["Signaux : attendre, minuterie, select",["Noter l’arrivée d’un signal : variable globale <code>volatile sig_atomic_t</code> (accès atomique ; <code>volatile</code> empêche le compilateur d’optimiser). Le traitant ne fait qu’y écrire, le main la teste.","Attente <b>naïve et fausse</b> : <code>sigprocmask</code> (débloquer) puis <code>pause()</code> : un signal arrivé entre les deux est perdu.","<b>sigsuspend(&amp;MasqueVide)</b> : remplace le masque, suspend jusqu’à un signal, remet le masque, sort avec EINTR. Le tout est <b>atomique</b>. Schéma : bloquer → dérouter → traitement sensible → sigsuspend → tester les variables.","<code>alarm(n)</code> : minuterie (une seule par processus), envoie <b>SIGALRM</b> ; renvoie les secondes restantes ; <code>alarm(0)</code> annule. Sans traitant, SIGALRM tue le processus.","<code>select(descrMaxPlusUn, &amp;lect, &amp;ecrit, &amp;except, &amp;delai)</code> : endort le processus jusqu’à ce qu’un descripteur soit prêt ou que le délai expire. Retour : -1 erreur, 0 timeout, &gt;0 nb de prêts. Il <b>modifie</b> les fd_set (garder une copie). Macros <code>FD_ZERO, FD_SET, FD_CLR, FD_ISSET</code> (tester seulement si retour &gt; 0). EOF compte comme « prêt ». Avec 3 ensembles nuls, <code>select</code> se comporte comme <code>sleep</code>."]],
+["Réponses aux questions de TD",["<b>TD1</b> : la compilation « normale » échoue car g++ ne trouve pas l’en-tête (il faut <code>-I../Include</code>). <code>ls -lct</code> : liste longue triée par date de dernier changement. <code>$(COMPILER)</code> : on ne répète pas la commande, un seul endroit à modifier. <code>make nom=Prog</code> génère Prog.exec.","<code>ar -cqs</code> : c = créer l’archive, q = ajout rapide, s = écrire l’index. <code>-L.</code> : répertoire où chercher ; <code>-lSys</code> : cherche <b>libSys.a</b> (préfixe lib et suffixe .a ajoutés automatiquement).","<b>TD2</b> : après <code>unlink</code> l’affichage reste possible car seul le nom disparaît, le fichier reste accessible par le descripteur déjà ouvert. Sans <code>O_APPEND</code>, la 2e copie écrase ; avec, elle s’ajoute. Question 7 : deux processus passent le test <code>stat</code> puis créent tous deux le fichier (pas d’atomicité) → utiliser <code>open(O_CREAT|O_EXCL)</code>.","<b>TD3</b> : <code>man 3 strsignal</code> décrit la fonction. Mode ’I’ : rien ne s’affiche (signaux ignorés), on tue avec SIGKILL (<code>kill -KILL pid</code>). Wrapper <code>Signal()</code> : 2 variables <code>sigaction</code> (nouvelle action + ancienne pour retourner l’ancien traitant). Avec SA_RESETHAND, le <b>3e</b> SIGINT tue le processus (retour à SIG_DFL)."]],
+["Makefile",[
+"Règle : <code>cible : dépendances</code> puis ligne de commande commençant par une <b>tabulation</b>. make compare les dates de modification et ne refait que le nécessaire ; évaluation récursive de la 1re règle (ou de la cible demandée).",
+"Variables : <code>COMPILER = g++ -c -I../Include</code>, usage <code>$(COMPILER)</code>, passage en ligne de commande <code>make nom=Prog</code>. Cible <code>clean</code> sans dépendance.",
+"Bibliothèque : <code>ar -cqs ../lib/libX.a X.o</code> ; édition de liens <code>g++ -o P.exe P.o -L../lib -lX</code>. <code>-I</code> pour les en-têtes."]]
+];
+const FC=[
+["Valeur de retour d’un appel système en échec ?","-1, et errno est positionné"],
+["Quel fd renvoie open() ?","Le plus petit descripteur disponible"],
+["À quoi sert O_EXCL ?","Avec O_CREAT : erreur EEXIST si le fichier existe ; vérification et création atomiques"],
+["Que fait O_APPEND ?","Chaque écriture se fait en fin de fichier"],
+["Que fait O_SYNC ?","Écriture physique synchrone à chaque write (très lent avec un petit tampon)"],
+["Profil de read() ?","ssize_t read(int fd, void *buf, size_t n) : nb d’octets lus, 0 = fin de fichier, -1 = erreur"],
+["Valeurs de direction de lseek() ?","SEEK_SET (début), SEEK_CUR (position courante), SEEK_END (fin)"],
+["Que contient un i-node ?","Tout ce que montre ls -l sauf le nom (type, droits, uid/gid, nb de liens, dates, blocs)"],
+["Quel champ de struct stat donne la taille d’un bloc d’E/S ?","st_blksize (la taille du fichier est st_size)"],
+["Différence stat / lstat ?","lstat ne suit pas les liens symboliques et décrit le lien lui-même"],
+["Taille max d’un fichier Unix (blocs 4 Ko) ?","≈ 4 To : 12 + 1024 + 1024² + 1024³ blocs"],
+["Que devient un fichier unlinké mais ouvert ?","Il reste accessible via le fd ; libéré à la fermeture du dernier descripteur"],
+["Signaux non déroutables ?","SIGKILL et SIGSTOP (et non bloquables)"],
+["Ctrl+C / Ctrl+Z / Ctrl+\\ ?","SIGINT / SIGTSTP / SIGQUIT"],
+["Profil d’un traitant de signal ?","void Derout(int NumSignal) ; type sighandler_t"],
+["Ignorer vs bloquer ?","Ignorer : le signal est perdu. Bloquer : il reste pendant jusqu’au déblocage"],
+["Que donne AAA ?","AA : un seul signal pendant mémorisé pendant le traitant de A"],
+["Rôle de SA_RESETHAND ?","Restaure SIG_DFL dès l’entrée dans le traitant"],
+["Rôle de SA_RESTART ?","Redémarre automatiquement certains appels système interrompus"],
+["Pourquoi strtok_r() plutôt que strtok() ?","strtok utilise un état static non réentrant ; strtok_r reçoit son état en paramètre"],
+["Bonne pratique d’errno dans un traitant ?","La sauvegarder en entrée et la restaurer en sortie"],
+["SIG_BLOCK / SIG_UNBLOCK / SIG_SETMASK ?","Ajouter à / retirer du / remplacer le masque des signaux bloqués"],
+["Syntaxe d’une règle make ?","cible : dépendances ⏎ TAB commande"],
+["Commande pour créer libX.a ?","ar -cqs ../lib/libX.a X.o ; liaison avec -L../lib -lX"]
+];
+const QZ=[
+["Un processus a déjà 0, 1 et 2 ouverts. Quel fd renvoie le prochain open() réussi ?",["2","3","4","Aucun, il faut close d’abord"],1,"open renvoie le plus petit descripteur libre : 3."],
+["open(f, O_WRONLY|O_CREAT|O_EXCL, 0600) sur un fichier existant :",["Il est tronqué","Il est écrasé","Échec, errno = EEXIST","Il est ouvert en ajout"],2,"O_EXCL + O_CREAT échoue avec EEXIST si le fichier existe (vérification + création atomiques)."],
+["Qu’est-ce que le i-node ne contient PAS ?",["Les permissions","Le nom du fichier","Le nombre de liens","Les dates"],1,"Le nom est stocké dans le répertoire, pas dans l’i-node."],
+["Avec O_APPEND, on lance deux fois la copie de « test open » vers la même destination. Résultat :",["« test open » une fois","« test opentest open »","Erreur à la 2e fois","Fichier vide"],1,"Chaque écriture se fait en fin de fichier : le contenu s’accumule. Sans O_APPEND (avec O_TRUNC) on obtient une seule occurrence."],
+["Dans less, on rm le fichier affiché. less peut-il encore le lire ?",["Non, erreur immédiate","Oui, le fd reste valide","Oui, mais seulement la 1re page","Seulement en root"],1,"unlink retire le nom ; l’i-node et les blocs ne sont libérés qu’à la fermeture du dernier fd."],
+["lseek(fd, 0, SEEK_END) renvoie :",["0","La position courante","La taille du fichier","-1 toujours"],2,"Position = taille du fichier + 0."],
+["Quel appel pour savoir si un chemin est un lien symbolique ?",["stat + S_ISLNK","lstat + S_ISLNK","fstat + S_ISREG","open + S_ISLNK"],1,"stat suit le lien ; seul lstat décrit le lien lui-même."],
+["Sans O_SYNC, un close() qui réussit garantit :",["L’écriture physique sur disque","Rien sur l’écriture physique","Que le fichier est verrouillé","Que l’i-node est supprimé"],1,"L’écriture passe par un tampon système."],
+["Deux open() indépendants sur le même fichier créent :",["Une seule entrée de la table des fichiers ouverts","Deux entrées, même i-node","Deux i-nodes","Une copie"],1,"Chaque open a sa propre entrée (offset propre) ; seuls dup/fork partagent l’entrée."],
+["Quelle allocation donne un accès à un bloc quelconque en temps constant ?",["Contiguë","Chaînée","Indexée","Aucune"],2,"Table d’index. La chaînée est lente pour atteindre un bloc quelconque."],
+["Signaux que l’on ne peut ni dérouter ni bloquer :",["SIGINT, SIGQUIT","SIGKILL, SIGSTOP","SIGTSTP, SIGCONT","SIGALRM, SIGTERM"],1,"SIGKILL et SIGSTOP : moyen sûr de terminer / stopper."],
+["Ctrl+Z envoie :",["SIGINT","SIGQUIT","SIGTSTP","SIGSTOP"],2,"SIGTSTP, déroutable contrairement à SIGSTOP."],
+["Le signal A arrive 3 fois pendant l’exécution de son traitant. Combien de réexécutions ?",["0","1","2","3"],1,"AAA = AA : un seul pendant mémorisé, donc une seule réexécution."],
+["Un processus a installé un traitant SIG_IGN pour SIGINT puis reçoit Ctrl+C :",["Le signal reste pendant","Le signal est perdu","Le processus meurt","Le traitant par défaut s’exécute"],1,"Ignorer fait disparaître le signal ; bloquer le laisserait pendant."],
+["Avec SA_RESETHAND, que se passe-t-il au 2e SIGINT ?",["Le traitant s’exécute encore","Traitement par défaut : le processus est tué","Le signal est ignoré","Il est bloqué"],1,"Dès l’entrée du 1er traitant, la disposition repasse à SIG_DFL."],
+["Pourquoi strtok() est-il dangereux dans un traitant ?",["Il est trop lent","Il utilise un état static partagé","Il lève une exception","Il bloque les signaux"],1,"Réentrance : utiliser strtok_r()."],
+["sigprocmask(SIG_BLOCK, &s, 0) :",["Remplace le masque par s","Ajoute s au masque (union)","Retire s du masque","Ignore s"],1,"SIG_BLOCK = union ; SIG_SETMASK remplace ; SIG_UNBLOCK retire."],
+["Pourquoi le wrapper Signal() du TD utilise-t-il deux struct sigaction ?",["Une pour SIGINT, une pour SIGQUIT","Une nouvelle action, une pour récupérer l’ancienne et la retourner","Une pour le masque, une pour les flags","Par obligation POSIX"],1,"L’ancienne action donne l’ancien traitant à renvoyer (ou SIG_ERR)."],
+["Dans un traitant, que faire d’errno ?",["Rien","La sauvegarder puis la restaurer","La mettre à 0","L’afficher"],1,"Sinon le code interrompu peut lire un errno modifié par le traitant."],
+["Dans un Makefile, la ligne de commande d’une règle doit commencer par :",["4 espaces","Une tabulation","Un #","Un @ obligatoire"],1,"La tabulation est obligatoire."],
+["On modifie seulement File1.cxx. make va :",["Tout recompiler","Recompiler File1.o puis relier l’exécutable","Ne rien faire","Recompiler File2.o seulement"],1,"make compare les dates : seules les cibles dépendantes sont refaites."],
+["Quelle option indique à g++ de lier libCalcul.a située dans ../lib ?",["-I../lib -lCalcul","-L../lib -lCalcul","-l../lib/Calcul","-o libCalcul"],1,"-L donne le répertoire, -l le nom sans « lib » ni « .a »."],
+["En cas d’échec d’un appel système, que faire en premier ?",["Ignorer","Tester le retour -1 et exploiter errno","Relancer à l’infini","exit(0)"],1,"Retour -1 + errno (perror, strerror)."],
+["Pourquoi sigsuspend() plutôt que sigprocmask() puis pause() ?",["Il est plus rapide","Il est atomique : aucun signal perdu entre déblocage et attente","Il ignore les signaux","Il évite d’utiliser un traitant"],1,"Entre le déblocage et pause(), un signal peut arriver et être perdu. sigsuspend fait déblocage + attente + reblocage atomiquement."],
+["Pourquoi déclarer volatile sig_atomic_t la variable modifiée par un traitant ?",["Pour l’exécuter plus vite","Pour un accès atomique et empêcher l’optimisation du compilateur","Pour la rendre constante","Pour la partager entre processus"],1,"Le compilateur ne voit pas l’appel du traitant et pourrait optimiser la lecture ; volatile l’en empêche, sig_atomic_t garantit l’atomicité."],
+["select() renvoie 0 :",["Erreur","Délai expiré, aucun descripteur prêt","Tous les descripteurs sont prêts","Fin de fichier"],1,"-1 erreur, 0 timeout, &gt;0 nombre de descripteurs prêts."],
+["Que renvoie alarm(5) si une minuterie de 3 s restantes était en cours ?",["0","3","5","-1"],1,"alarm renvoie les secondes restantes de la minuterie précédente, qu’elle remplace."],
+["Dans le TD2, pourquoi O_CREAT|O_EXCL est-il préférable à stat() puis open() ?",["C’est plus court","Vérification et création sont atomiques","stat ne marche pas","Cela évite les droits"],1,"Entre stat et open, un autre processus peut créer le fichier."]
+];
+const EXOS=[
+["Wrapper Kill() (partie 3 du test du 04/12/2025)",
+"Écrire <code>int Kill(pid_t Pid,int NumSignal)</code> : teste la validité du signal, l’existence du processus, l’autorisation, puis envoie le signal. Retourne 0 ou -1 avec les messages demandés. Indice du sujet : <i>« Kill them all, man ! »</i> → <code>man 2 kill</code>.",
+`int Kill(pid_t Pid, int NumSignal)
+{
+    if (NumSignal < 1 || NumSignal > 31) {          // numero invalide
+        cout << "numéro de signal invalide" << endl;
+        return -1;
+    }
+    // kill(Pid, 0) n'envoie rien : il teste existence + permission
+    if (kill(Pid, 0) == -1) {
+        if (errno == ESRCH)                         // pas de tel processus
+            cout << "processus inexistant" << endl;
+        else if (errno == EPERM)                    // existe, pas le droit
+            cout << "processus existant, mais pas d'autorisation "
+                    "de lui envoyer un signal" << endl;
+        return -1;
+    }
+    return kill(Pid, NumSignal);                    // 0 si succes
+}`,
+"Déclaration dans <code>nsSysteme.h</code> (<code>int Kill(pid_t, int);</code>), définition dans <code>nsSysteme.cxx</code>, dans l’espace de noms <code>nsSysteme</code>. Le signal 0 est « valide » pour le noyau mais ne fait que tester : l’énoncé parle des numéros de signaux 1 à 31."],
+["Makefile à partir d’un arbre de dépendances (partie 2 du test)",
+"Construire <code>MonProgramme.exe</code> depuis <code>MonProgramme.o</code> et <code>../lib/libCalcul.a</code> (issue de <code>Calcul.o</code>), avec une cible <code>clean</code>.",
+`MonProgramme.exe : MonProgramme.o ../lib/libCalcul.a
+\tg++ -o MonProgramme.exe MonProgramme.o -L../lib -lCalcul
+
+MonProgramme.o : MonProgramme.cxx MonProgramme.h
+\tg++ -c -o MonProgramme.o MonProgramme.cxx
+
+../lib/libCalcul.a : Calcul.o
+\tmkdir -p ../lib
+\tar -cqs ../lib/libCalcul.a Calcul.o
+
+Calcul.o : Calcul.cxx
+\tg++ -c -o Calcul.o Calcul.cxx
+
+clean :
+\trm -f *.o`,
+"Les lignes de commande commencent par une <b>tabulation</b>. Le <code>mkdir -p</code> précède <code>ar</code>. Le <code>.h</code> est une dépendance de <code>MonProgramme.o</code> : si l’en-tête change, on recompile."],
+["Copie de fichier avec tampon (TD 2, exo 1)",
+"<code>FileCopy(dest, source, NbBytes)</code> avec les wrappers du TD. Modes : <code>char</code> (1 octet), <code>block</code> (st_blksize), <code>all</code> (st_size).",
+`void FileCopy(const char *dest, const char *source, size_t NbBytes)
+{
+    int fdS = Open(source, O_RDONLY);
+    int fdD = Open(dest, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    char *buf = new char[NbBytes + 1];
+    ssize_t n;
+    while ((n = Read(fdS, buf, NbBytes)) > 0)
+        Write(fdD, buf, n);        // n octets lus, pas NbBytes !
+    delete [] buf;
+    Close(fdS); Close(fdD);
+}
+
+size_t GetSizeInBytes(const string &How, const string &F)
+{
+    struct stat st;
+    Stat(F.c_str(), &st);
+    if (How == "char")  return 1;
+    if (How == "block") return st.st_blksize;
+    return st.st_size;             // "all"
+}`,
+"Piège classique : écrire <code>n</code> octets (la valeur lue) et non <code>NbBytes</code>. <code>char</code> = 1 appel système par octet, très lent ; <code>O_SYNC</code> le rend écrasant ; <code>O_APPEND</code> fait s’accumuler les copies successives."],
+["Wrapper Signal() avec sigaction (TD 3)","Réécrire <code>sighandler_t Signal(int numsig, sighandler_t Traitant)</code> proprement avec <code>sigaction</code>.",
+`sighandler_t Signal(int numsig, sighandler_t Traitant)
+{
+    struct sigaction Nouv, Anc;         // 2 variables : nouvelle et ancienne action
+    Nouv.sa_handler = Traitant;
+    Sigemptyset(&Nouv.sa_mask);         // aucun autre signal bloque
+    Nouv.sa_flags = 0;
+    if (sigaction(numsig, &Nouv, &Anc) == -1)
+        return SIG_ERR;
+    return Anc.sa_handler;              // ancien traitant
+}`,
+"Initialiser <b>tous</b> les champs. Pour SA_RESETHAND, mettre <code>Nouv.sa_flags = SA_RESETHAND</code>."]
+];
+const $=s=>document.querySelector(s);
+let S={ok:{},seen:{},tab:"cours"};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem("progsys")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("progsys",JSON.stringify(S))}catch(e){}};
+function stat(){const a=Object.keys(S.seen).length,b=Object.values(S.ok).filter(Boolean).length;$("#stat").textContent=`Quiz : ${b} bonnes réponses / ${a} questions tentées (sur ${QZ.length})`;$("#pb").style.width=(100*b/QZ.length)+"%"}
+const TABS=[["cours","Fiches"],["fc","Flashcards"],["quiz","Quiz"],["exo","Exos d’examen"],["atel","Atelier d’écriture"],["pieges","Pièges"]];
+function tabs(){$("#tabs").innerHTML="";TABS.forEach(([id,l])=>{const b=document.createElement("button");b.textContent=l;b.setAttribute("role","tab");b.setAttribute("aria-selected",S.tab===id);b.onclick=()=>{S.tab=id;save();tabs();render()};$("#tabs").append(b)})}
+function render(){const v=$("#view");({cours,fc,quiz,exo,atel,pieges})[S.tab](v);stat()}
+function cours(v){v.innerHTML=COURS.map(([t,a],i)=>`<div class="card"><h3>${t}</h3><ul>${a.map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join("")}
+let fi=0,fb=false,order=[...FC.keys()];
+function fc(v){const c=FC[order[fi]];v.innerHTML=`<div class="card fc" id="c"><div><small>${fb?"Réponse":"Question "+(fi+1)+"/"+FC.length}</small>${fb?c[1]:c[0]}</div></div><div class="row"><button class="btn" id="p">← Préc.</button><button class="btn pri" id="f">Retourner</button><button class="btn" id="n">Suiv. →</button><button class="btn" id="s">Mélanger</button></div>`;
+$("#c").onclick=$("#f").onclick=()=>{fb=!fb;fc(v)};$("#n").onclick=()=>{fi=(fi+1)%FC.length;fb=false;fc(v)};$("#p").onclick=()=>{fi=(fi+FC.length-1)%FC.length;fb=false;fc(v)};$("#s").onclick=()=>{order.sort(()=>Math.random()-.5);fi=0;fb=false;fc(v)}}
+let qi=0;
+function quiz(v){const q=QZ[qi],done=S.seen[qi]!==undefined;
+v.innerHTML=`<div class="card"><span class="tag">Question ${qi+1} / ${QZ.length}</span><h3 style="margin:6px 0 10px;font-size:1.15rem">${q[0]}</h3><div id="o"></div><div id="e"></div></div><div class="row"><button class="btn" id="p">← Préc.</button><button class="btn pri" id="n">Suiv. →</button><button class="btn" id="r">Réinitialiser le score</button></div>`;
+const reveal=pick=>{[...$("#o").children].forEach((b,i)=>{b.disabled=true;if(i===q[2])b.classList.add("ok");else if(i===pick)b.classList.add("ko")});$("#e").innerHTML=`<div class="exp">${pick===q[2]?"✓ Correct. ":"✗ Raté. "}${q[3]}</div>`};
+q[1].forEach((t,i)=>{const b=document.createElement("button");b.className="opt";b.textContent=t;b.onclick=()=>{if(S.seen[qi]!==undefined)return;S.seen[qi]=i;S.ok[qi]=i===q[2];save();reveal(i);stat()};$("#o").append(b)});
+if(done)reveal(S.seen[qi]);
+$("#n").onclick=()=>{qi=(qi+1)%QZ.length;quiz(v)};$("#p").onclick=()=>{qi=(qi+QZ.length-1)%QZ.length;quiz(v)};$("#r").onclick=()=>{S.seen={};S.ok={};save();qi=0;quiz(v);stat()}}
+function exo(v){v.innerHTML=EXOS.map(e=>`<div class="card"><h3>${e[0]}</h3><p>${e[1]}</p><details><summary>Voir la correction</summary><pre><code></code></pre><p>${e[3]}</p></details></div>`).join("");v.querySelectorAll("pre code").forEach((c,i)=>c.textContent=EXOS[i][2])}
+function pieges(v){const P=["Écrire <code>NbBytes</code> au lieu du nombre d’octets lus dans <code>write()</code>.","Oublier le test du retour <code>-1</code> (et l’<code>errno</code>) après un appel système.","Confondre <b>ignorer</b> (signal perdu) et <b>bloquer</b> (signal pendant).","Croire que <code>AAA</code> déclenche 3 traitants : il y en a 2.","Tenter de dérouter SIGKILL/SIGSTOP : <code>sigaction</code> renvoie une erreur.","Utiliser les numéros de signaux en dur (non portable) plutôt que les noms.","Appeler une fonction non réentrante dans un traitant (<code>strtok</code>, <code>printf</code>…).","Espaces à la place de la tabulation dans un Makefile.","Oublier <code>-L</code> ou <code>-l</code> à l’édition de liens, ou <code>-I</code> pour les en-têtes.","<code>O_RDONLY|O_WRONLY</code> n’est pas <code>O_RDWR</code>.","Penser que le nom du fichier est dans l’i-node.","Penser que <code>unlink</code> détruit immédiatement les données d’un fichier ouvert."];
+v.innerHTML=`<div class="card"><h3>Les erreurs qui coûtent des points</h3><ul>${P.map(x=>`<li>${x}</li>`).join("")}</ul></div>`}
+const ATEL=[
+{t:"nsSysteme",n:"Wrapper Write()",q:"Écris la déclaration (<code>nsSysteme.h</code>) et la définition (<code>nsSysteme.cxx</code>) du wrapper de <code>write()</code> : il appelle l’appel système et lève une exception en cas d’échec.",
+m:`WRITE(2)
+#include <unistd.h>
+ssize_t write(int fd, const void *buf, size_t count);
+
+write() writes up to count bytes from the buffer starting at buf
+to the file referred to by the file descriptor fd.
+
+RETURN VALUE
+On success, the number of bytes written is returned.
+On error, -1 is returned, and errno is set.`,
+s:`// nsSysteme.h
+
+
+// nsSysteme.cxx
+`,
+k:[["appel de write(","write("],["test de l’échec (-1)","-1"],["exception levée","throw"],["message avec errno","errno"],["valeur retournée","return"]],
+c:`// nsSysteme.h (dans l’espace de noms nsSysteme)
+ssize_t Write(int fd, const void *buf, size_t count);
+
+// nsSysteme.cxx
+ssize_t nsSysteme::Write(int fd, const void *buf, size_t count)
+{
+    ssize_t n = write(fd, buf, count);
+    if (n == -1)
+        throw CExc("nsSysteme::Write()", strerror(errno));
+    return n;
+}`,
+x:"Calque la forme exacte de <code>CExc</code> sur les wrappers déjà présents dans ton <code>nsSysteme.cxx</code> (Open, Read…). L’idée à retenir : appel, test de -1, exception avec errno, retour de la valeur."},
+{t:"nsSysteme",n:"Wrapper Unlink()",q:"Écris le wrapper de <code>unlink()</code> (TD 2, exo 4).",
+m:`UNLINK(2)
+#include <unistd.h>
+int unlink(const char *pathname);
+
+unlink() deletes a name from the filesystem. If that name was the
+last link to a file and no processes have the file open, the file
+is deleted. If a process still has it open, the file remains in
+existence until the last file descriptor referring to it is closed.
+
+RETURN VALUE
+On success, zero is returned. On error, -1 is returned.`,
+s:`// nsSysteme.h
+
+
+// nsSysteme.cxx
+`,
+k:[["appel de unlink(","unlink("],["test de -1","-1"],["exception levée","throw"],["const char *","constchar*"]],
+c:`// nsSysteme.h
+int Unlink(const char *pathname);
+
+// nsSysteme.cxx
+int nsSysteme::Unlink(const char *pathname)
+{
+    int r = unlink(pathname);
+    if (r == -1)
+        throw CExc("nsSysteme::Unlink()", strerror(errno));
+    return r;
+}`,
+x:"Le man explique la question 6 du TD : après unlink le nom disparaît mais le fichier reste lisible via le descripteur déjà ouvert."},
+{t:"nsSysteme",n:"Wrapper Sigprocmask()",q:"Écris le wrapper de <code>sigprocmask()</code>.",
+m:`SIGPROCMASK(2)
+#include <signal.h>
+int sigprocmask(int how, const sigset_t *set, sigset_t *oldset);
+
+SIG_BLOCK    The set of blocked signals is the union of the current set and the set argument.
+SIG_UNBLOCK  The signals in set are removed from the current set of blocked signals.
+SIG_SETMASK  The set of blocked signals is set to the argument set.
+
+RETURN VALUE
+sigprocmask() returns 0 on success and -1 on error.`,
+s:`// nsSysteme.h
+
+
+// nsSysteme.cxx
+`,
+k:[["appel de sigprocmask(","sigprocmask("],["test de -1","-1"],["exception levée","throw"],["const sigset_t *","constsigset_t*"],["sigset_t *oldset","sigset_t*"]],
+c:`// nsSysteme.h
+int Sigprocmask(int how, const sigset_t *set, sigset_t *oldset);
+
+// nsSysteme.cxx
+int nsSysteme::Sigprocmask(int how, const sigset_t *set, sigset_t *oldset)
+{
+    int r = sigprocmask(how, set, oldset);
+    if (r == -1)
+        throw CExc("nsSysteme::Sigprocmask()", strerror(errno));
+    return r;
+}`,
+x:"Même schéma pour <code>Sigaction, Sigemptyset, Sigaddset, Sigdelset, Sigpending, Sigsuspend…</code> : seule la signature change."},
+{t:"Test 2025",n:"Wrapper Kill() évolué",q:"Écris <code>int Kill(pid_t Pid, int NumSignal)</code> : signal invalide → message + -1 ; processus inexistant → message + -1 ; pas d’autorisation → message + -1 ; sinon envoi et retour 0. Utilise l’extrait du man.",
+m:`KILL(2)
+#include <signal.h>
+int kill(pid_t pid, int sig);
+
+If sig is 0, then no signal is sent, but existence and permission
+checks are still performed; this can be used to check for the
+existence of a process ID.
+
+RETURN VALUE
+On success (at least one signal was sent), zero is returned.
+On error, -1 is returned, and errno is set.
+
+ERRORS
+EINVAL  An invalid signal was specified.
+EPERM   The calling process does not have permission to send the signal.
+ESRCH   The target process does not exist.`,
+s:`int Kill(pid_t Pid, int NumSignal)
+{
+
+}`,
+k:[["test du numéro de signal","NumSignal<1"],["test d’existence kill(Pid,0)","kill(Pid,0)"],["cas ESRCH","ESRCH"],["cas EPERM","EPERM"],["message signal invalide","invalide"],["message processus inexistant","inexistant"],["envoi final kill(Pid,NumSignal)","kill(Pid,NumSignal)"],["retour -1","return-1"]],
+c:`int Kill(pid_t Pid, int NumSignal)
+{
+    if (NumSignal < 1 || NumSignal > 31) {
+        cout << "numéro de signal invalide" << endl;
+        return -1;
+    }
+    if (kill(Pid, 0) == -1) {
+        if (errno == ESRCH)
+            cout << "processus inexistant" << endl;
+        else if (errno == EPERM)
+            cout << "processus existant, mais pas d'autorisation de lui envoyer un signal" << endl;
+        return -1;
+    }
+    return kill(Pid, NumSignal);
+}`,
+x:"Le vérificateur cherche des mots-clés : ta version peut être correcte avec une autre forme (par exemple <code>NumSignal &lt;= 0</code>). Compare avec la correction."},
+{t:"Signaux",n:"Traitant + blocage + sigpending",q:"Écris un <code>main()</code> qui : bloque SIGINT avec <code>sigprocmask</code>, s’envoie SIGINT avec <code>raise</code>, puis affiche avec <code>sigpending</code> les numéros et noms (<code>strsignal</code>) des signaux pendants.",
+m:`SIGPENDING(2)
+int sigpending(sigset_t *set);
+Returns the set of signals that are pending for delivery to the
+calling thread (the signals which have been raised while blocked).
+
+RAISE(3)
+int raise(int sig);
+Sends a signal to the calling process or thread.
+
+STRSIGNAL(3)
+char *strsignal(int sig);
+Returns a string describing the signal number passed in sig.
+
+SIGISMEMBER(3): returns 1 if signum is a member of set, 0 otherwise.`,
+s:`int main()
+{
+
+}`,
+k:[["sigemptyset","sigemptyset("],["sigaddset SIGINT","sigaddset(&"],["blocage","sigprocmask("],["raise(SIGINT)","raise(SIGINT)"],["sigpending","sigpending("],["sigismember","sigismember("],["strsignal","strsignal("]],
+c:`int main()
+{
+    sigset_t m, p;
+    sigemptyset(&m);
+    sigaddset(&m, SIGINT);
+    sigprocmask(SIG_SETMASK, &m, 0);   // SIGINT bloque
+    raise(SIGINT);                     // il reste pendant
+    sigpending(&p);
+    for (int k = 1; k < 32; ++k)
+        if (sigismember(&p, k))
+            cout << "Pnd : " << k << " " << strsignal(k) << endl;
+    return 0;
+}`,
+x:"C’est l’exemple du cours (sigprocmask + sigpending). Dans le TP, utilise les wrappers (<code>Sigprocmask, Sigpending…</code>) au lieu des appels bruts."},
+{t:"Signaux",n:"Attente atomique avec sigsuspend",q:"Écris un programme qui déroute SIGUSR1 vers un traitant qui note l’arrivée dans une variable globale, bloque SIGUSR1, attend avec <code>sigsuspend</code> puis teste la variable.",
+m:`SIGSUSPEND(2)
+int sigsuspend(const sigset_t *mask);
+
+sigsuspend() temporarily replaces the signal mask of the calling
+process with the mask given by mask and then suspends the process
+until delivery of a signal whose action is to invoke a signal
+handler or to terminate a process.
+
+sigsuspend() always returns -1, with errno set to EINTR.`,
+s:`namespace {
+
+}
+
+int main()
+{
+
+}`,
+k:[["volatile sig_atomic_t","volatilesig_atomic_t"],["traitant qui note l’arrivée","=1"],["blocage préalable","sigprocmask("],["installation du traitant","sigaction("],["attente sigsuspend","sigsuspend("],["masque vide","sigemptyset("]],
+c:`namespace { volatile sig_atomic_t Arrive = 0; }
+void Derout(int n) { Arrive = 1; }
+
+int main()
+{
+    sigset_t Masque, Vide;
+    sigemptyset(&Masque); sigaddset(&Masque, SIGUSR1);
+    sigemptyset(&Vide);
+    sigprocmask(SIG_SETMASK, &Masque, 0);   // bloquer
+    struct sigaction A;
+    A.sa_handler = Derout; sigemptyset(&A.sa_mask); A.sa_flags = 0;
+    sigaction(SIGUSR1, &A, 0);
+    // ... traitement sensible protege ...
+    sigsuspend(&Vide);                      // deblocage + attente atomiques
+    if (Arrive) cout << "SIGUSR1 recu" << endl;
+    return 0;
+}`,
+x:"Ordre à retenir : bloquer → dérouter → (traitement sensible) → sigsuspend → tester la variable."},
+{t:"Makefile",n:"Makefile générique avec bibliothèque (TD 1)",q:"Dans <code>WorkDir</code> : variable <code>COMPILER = g++ -c -I../Include</code>, programme choisi via <code>make nom=File1</code> (dépend de <code>$(nom).cxx</code> et <code>../Include/notreEntete.h</code>), bibliothèque <code>libSys.a</code> construite depuis <code>File2.cxx</code> (puis <code>File2.o</code> supprimé), édition de liens avec <code>-L. -lSys</code>, et une cible <code>clean</code>.",
+m:`make : cible : dependances
+<TAB>commande          (la commande commence par une tabulation)
+$(VAR)  utilise la variable VAR ;   make nom=Prog  la definit
+
+ar [options] archive fichiers.o
+  c  creer l'archive   q  ajout rapide   s  ecrire l'index
+
+g++ -c  compile seulement (fichier .o)
+g++ -o  nom de l'executable
+-L<rep> repertoire de recherche des bibliotheques
+-l<nom> lie la bibliotheque lib<nom>.a`,
+s:`COMPILER = g++ -c -I../Include
+
+`,
+tab:1,
+k:[["variable COMPILER","COMPILER=g++-c-I../Include"],["cible $(nom).exec","$(nom).exec:"],["cible $(nom).o avec l’en-tête","$(nom).o:$(nom).cxx../Include/notreEntete.h"],["cible libSys.a","libSys.a:"],["archivage ar -cqs","ar-cqslibSys.a"],["édition de liens -L. -lSys","-L.-lSys"],["cible clean","clean:"]],
+c:`COMPILER = g++ -c -I../Include
+
+$(nom).exec : $(nom).o libSys.a
+\tg++ -s -o $(nom).exec $(nom).o -L. -lSys
+
+$(nom).o : $(nom).cxx ../Include/notreEntete.h
+\t$(COMPILER) $(nom).cxx
+
+libSys.a : File2.cxx ../Include/notreEntete.h
+\t$(COMPILER) File2.cxx ; ar -cqs libSys.a File2.o ; rm File2.o
+
+clean :
+\trm -f *.o *.a $(nom).exec`,
+x:"Appel : <code>make nom=File1</code>. <code>-lSys</code> cherche <b>libSys.a</b> : on omet « lib » et « .a ». Chaque commande démarre par une tabulation."},
+{t:"Makefile",n:"Makefile d’un exo du TP (exo_Kill.exec)",q:"Dans <code>WorkDir</code> : <code>exo_Kill.exec</code> est lié à partir de <code>exo_Kill.o</code> et <code>nsSysteme.o</code>, chacun compilé depuis son <code>.cxx</code>. Les en-têtes sont dans <code>../Include</code> (<code>nsSysteme.h</code>). Ajoute <code>clean</code>.",
+m:`g++ -c -I<rep> -o x.o x.cxx   compile x.cxx en x.o, en cherchant les .h dans <rep>
+g++ -o prog.exec a.o b.o        edition de liens
+make clean                       lance la regle clean
+rm -f fichiers                   supprime sans erreur si absent`,
+s:`
+`,
+tab:1,
+k:[["cible exo_Kill.exec","exo_Kill.exec:"],["dépendances .o","exo_Kill.onsSysteme.o"],["option -I../Include","-I../Include"],["compilation de exo_Kill.o","exo_Kill.o:exo_Kill.cxx"],["compilation de nsSysteme.o","nsSysteme.o:nsSysteme.cxx"],["en-tête en dépendance","../Include/nsSysteme.h"],["cible clean","clean:"]],
+c:`exo_Kill.exec : exo_Kill.o nsSysteme.o
+\tg++ -o exo_Kill.exec exo_Kill.o nsSysteme.o
+
+exo_Kill.o : exo_Kill.cxx ../Include/nsSysteme.h
+\tg++ -c -I../Include -o exo_Kill.o exo_Kill.cxx
+
+nsSysteme.o : nsSysteme.cxx ../Include/nsSysteme.h
+\tg++ -c -I../Include -o nsSysteme.o nsSysteme.cxx
+
+clean :
+\trm -f *.o exo_Kill.exec`,
+x:"Mets les en-têtes en dépendance pour que make recompile quand ils changent (question 2 du TD 1)."},
+{t:"Fichiers",n:"FileCopy() et GetSizeInBytes() (TD 2)",q:"Écris <code>FileCopy(dest, source, NbBytes)</code> avec les wrappers (<code>Open, Read, Write, Close</code>) et <code>GetSizeInBytes(How, FileName)</code> avec <code>Stat</code>.",
+m:`OPEN(2)  int open(const char *pathname, int flags, mode_t mode);
+O_RDONLY / O_WRONLY / O_RDWR ; O_CREAT crée le fichier ; O_TRUNC le tronque à 0.
+READ(2)  ssize_t read(int fd, void *buf, size_t count);  renvoie 0 en fin de fichier.
+STAT(2)  int stat(const char *path, struct stat *buf);
+  st_size : taille en octets ;  st_blksize : taille de bloc pour les E/S.`,
+s:`void FileCopy(const char *dest, const char *source, const size_t NbBytes)
+{
+
+}
+
+size_t GetSizeInBytes(const string &How, const string &FileName)
+{
+
+}`,
+k:[["ouverture source O_RDONLY","O_RDONLY"],["destination O_WRONLY|O_CREAT|O_TRUNC","O_WRONLY|O_CREAT|O_TRUNC"],["tampon alloué","newchar[NbBytes+1]"],["boucle sur Read > 0",">0"],["Write du nombre lu","Write("],["fermeture","Close("],["st_blksize","st_blksize"],["st_size","st_size"]],
+c:`void FileCopy(const char *dest, const char *source, const size_t NbBytes)
+{
+    int fdS = Open(source, O_RDONLY);
+    int fdD = Open(dest, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    char *buf = new char[NbBytes + 1];
+    ssize_t n;
+    while ((n = Read(fdS, buf, NbBytes)) > 0)
+        Write(fdD, buf, n);
+    delete [] buf;
+    Close(fdS);
+    Close(fdD);
+}
+
+size_t GetSizeInBytes(const string &How, const string &FileName)
+{
+    struct stat st;
+    Stat(FileName.c_str(), &st);
+    if (How == "char")  return 1;
+    if (How == "block") return st.st_blksize;
+    return st.st_size;
+}`,
+x:"Écrire <code>n</code> (octets lus) et non <code>NbBytes</code>. <code>c_str()</code> convertit un string en <code>const char *</code>."}
+];
+function atel(v){
+S.code=S.code||{};
+v.innerHTML=`<div class="card"><p>Réécris la fonction ou le Makefile dans la zone de texte, avec l’extrait du man comme seule aide. « Vérifier » contrôle la présence des éléments clés (ce n’est pas une compilation), puis compare avec la correction.</p></div>`+ATEL.map((e,i)=>`<div class="card"><span class="tag">${e.t}</span><h3>${e.n}</h3><p>${e.q}</p><details><summary>Extrait du man</summary><pre><code class="m"></code></pre></details><textarea class="ta" spellcheck="false" data-i="${i}"></textarea><div class="row"><button class="btn pri" data-c="${i}">Vérifier</button></div><div id="r${i}"></div><details><summary>Voir la correction</summary><pre><code class="s"></code></pre><p>${e.x}</p></details></div>`).join("");
+v.querySelectorAll(".m").forEach((c,i)=>c.textContent=ATEL[i].m);
+v.querySelectorAll(".s").forEach((c,i)=>c.textContent=ATEL[i].c);
+v.querySelectorAll(".ta").forEach(t=>{const i=t.dataset.i;t.value=S.code[i]!==undefined?S.code[i]:ATEL[i].s;
+t.oninput=()=>{S.code[i]=t.value;save()};
+t.onkeydown=ev=>{if(ev.key==="Tab"){ev.preventDefault();const p=t.selectionStart;t.value=t.value.slice(0,p)+"\t"+t.value.slice(t.selectionEnd);t.selectionStart=t.selectionEnd=p+1;t.oninput()}}});
+v.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const i=b.dataset.c,e=ATEL[i],code=$(`.ta[data-i="${i}"]`).value,n=code.replace(/\s+/g,"");
+const res=e.k.map(([l,s])=>[l,n.includes(s.replace(/\s+/g,""))]);
+let h=res.map(([l,ok])=>`<li class="${ok?"cok":"cko"}">${ok?"✓":"✗"} ${l}</li>`).join("");
+if(e.tab&&/\n[ ]+\S/.test(code)&&!/\n\t/.test(code))h+=`<li class="cko">✗ Pense à la tabulation (pas des espaces) devant les commandes</li>`;
+const g=res.filter(r=>r[1]).length;
+$(`#r${i}`).innerHTML=`<div class="exp"><b>${g} / ${res.length}</b> éléments clés trouvés<ul>${h}</ul></div>`})}
+tabs();render();
+</script>
+</body>
+</html>
