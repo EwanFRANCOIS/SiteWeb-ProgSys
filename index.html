@@ -91,7 +91,7 @@ const COURS=[
 ["Makefile",[
 "Règle : <code>cible : dépendances</code> puis ligne de commande commençant par une <b>tabulation</b>. make compare les dates de modification et ne refait que le nécessaire ; évaluation récursive de la 1re règle (ou de la cible demandée).",
 "Variables : <code>COMPILER = g++ -c -I../Include</code>, usage <code>$(COMPILER)</code>, passage en ligne de commande <code>make nom=Prog</code>. Cible <code>clean</code> sans dépendance.",
-"Bibliothèque : <code>ar -cqs ../lib/libX.a X.o</code> ; édition de liens <code>g++ -o P.exe P.o -L../lib -lX</code>. <code>-I</code> pour les en-têtes."]],
+"Bibliothèque : <code>ar -cqs ../lib/libX.a X.o</code> ; édition de liens <code>g++ -o P.exe P.o -L../lib -lX</code>. <code>-I</code> pour les en-têtes."]],,
 ["Processus : fork, états, wait",[
 "Un <b>processus</b> est une instance de programme en exécution, identifié par un <code>PID</code>. <code>/proc/PID</code> donne notamment <code>cmdline</code>, <code>exe</code>, <code>cwd</code> et <code>fd</code>.",
 "<code>fork()</code> crée un fils : retour <code>0</code> dans le fils, PID du fils dans le père, <code>-1</code> en erreur. Après le fork, père et fils continuent indépendamment ; l’ordre d’exécution n’est <b>pas garanti</b>.",
@@ -102,7 +102,8 @@ const COURS=[
 "Statut : <code>WIFEXITED</code> + <code>WEXITSTATUS</code> (fin normale), <code>WIFSIGNALED</code> + <code>WTERMSIG</code> (signal), <code>WIFSTOPPED</code> + <code>WSTOPSIG</code>.",
 "<code>SIGCHLD</code> est envoyé au père lorsqu’un fils termine ou est stoppé. Dans le traitant : boucle <code>waitpid(-1,&amp;status,WNOHANG)</code>, en sauvegardant puis restaurant <code>errno</code>.",
 "<code>SA_NOCLDWAIT</code> : le père déclare ne pas vouloir récupérer ses fils ; cela évite les zombies.",
-"Pièges fork : ne jamais supposer l’ordre père/fils ; <code>n</code> forks réussis créent <code>2^n</code> processus au total ; si les fils se dédoublent aussi, le nombre peut devenir exponentiel."]]
+"Pièges fork : ne jamais supposer l’ordre père/fils ; <code>n</code> forks réussis créent <code>2^n</code> processus au total ; si les fils se dédoublent aussi, le nombre peut devenir exponentiel."
+]]
 ];
 const FC=[
 ["Valeur de retour d’un appel système en échec ?","-1, et errno est positionné"],
@@ -588,6 +589,7 @@ c:`int main()
     return 0;
 }`,
 x:"L’ordre père/fils n’est pas garanti : le programme doit rester correct quelle que soit la chronologie. Dans le TD, utilise le wrapper <code>Fork()</code> s’il existe."},
+
 {t:"Processus",n:"Créer plusieurs fils et les attendre (TD 4, exo 3)",q:"Le père crée <code>NbFils</code> fils. Le <code>i</code>-ème fils dort <code>i+1</code> secondes puis se termine. Le père attend ensuite la fin de <b>tous</b> ses fils avec une boucle sur <code>wait()</code>, puis affiche « Récupération de tous les fils achevée ».",
 m:`WAIT(2)
 #include <sys/wait.h>
@@ -650,6 +652,7 @@ c:`int main(int argc, char * argv [])
     return 0;
 }`,
 x:"La boucle <code>while ((pidFils = wait(&status)) != -1)</code> récupère les fils dans un ordre quelconque. Elle s’arrête quand il n’y a plus de fils : <code>errno == ECHILD</code>."},
+
 {t:"Processus",n:"waitpid() et analyse du statut (TD 4, exo 4)",q:"Le père crée <code>NbFils</code> fils, puis récupère le statut de chacun avec <code>waitpid()</code>. Affiche le PID du fils terminé, son code de retour s’il s’est terminé normalement, ou le signal qui l’a tué.",
 m:`WAITPID(2)
 #include <sys/wait.h>
@@ -714,6 +717,7 @@ c:`int main(int argc, char * argv [])
     return 0;
 }`,
 x:"<code>waitpid(-1, &status, 0)</code> attend n’importe quel fils : c’est l’équivalent de <code>wait()</code>, mais la forme permet aussi de préciser un PID ou <code>WNOHANG</code>."},
+
 {t:"Processus",n:"SIGCHLD : éviter les zombies (TD 4, exo 5)",q:"Écris un traitant <code>Derout(int)</code> pour <code>SIGCHLD</code> qui récupère tous les fils terminés sans rester bloqué, puis installe-le avec <code>sigaction</code>. Sauvegarde et restaure <code>errno</code>.",
 m:`SIGACTION(2)
 int sigaction(int signum, const struct sigaction *act, struct sigaction *oldact);
@@ -825,7 +829,7 @@ const tent=Object.keys(S.qcm).length,good=Object.keys(S.qcm).filter(k=>{const a=
 v.innerHTML=`<div class="card"><span class="tag">QCM du prof · question ${ci+1} / ${QCM.length} · ${good} juste(s) sur ${tent} tentée(s)</span><h3 style="margin:6px 0 10px;font-size:1.1rem">${q.q}</h3>${multi?'<p class="sub">Plusieurs réponses peuvent être justes : coche puis valide.</p>':''}<div id="o"></div><div class="row" id="vb"></div><div id="e"></div></div><div class="row"><button class="btn" id="p">← Préc.</button><button class="btn pri" id="n">Suiv. →</button><button class="btn" id="r">Réinitialiser le QCM</button></div><p class="sub">Explications rédigées à partir de tes cours Signaux et Fichiers ; ton cours sur les processus n’était pas dans les PDF, donc à recouper avec lui.</p>`;
 const reveal=ch=>{[...$("#o").children].forEach((b,i)=>{b.disabled=true;if(q.ok.includes(i))b.classList.add("ok");else if(ch.includes(i))b.classList.add("ko")});
 $("#vb").innerHTML="";
-$("#e").innerHTML=`<div class="exp"><b>${okk(ch)?"✓ Correct.":"✗ Pas tout à fait."}</b> Bonne réponse : ${q.ok.map(i=>"("+"abcd"[i]+")").join(" + ")}<ul>${q.e.map((t,i)=>`<li><b>("+"abcd"[i]+") ${q.ok.includes(i)?"✓":"✗"}${ch.includes(i)?" — ton choix":""}</b> : ${t}</li>`).join("")}</ul>${q.n?`<p>${q.n}</p>`:""}</div>`;stat()};
+$("#e").innerHTML=`<div class="exp"><b>${okk(ch)?"✓ Correct.":"✗ Pas tout à fait."}</b> Bonne réponse : ${q.ok.map(i=>"("+"abcd"[i]+")").join(" + ")}<ul>${q.e.map((t,i)=>`<li><b>(${"abcd"[i]}) ${q.ok.includes(i)?"✓":"✗"}${ch.includes(i)?" — ton choix":""}</b> : ${t}</li>`).join("")}</ul>${q.n?`<p>${q.n}</p>`:""}</div>`;stat()};
 csel=[];
 q.o.forEach((t,i)=>{const b=document.createElement("button");b.className="opt";b.textContent="("+"abcd"[i]+") "+t;
 b.onclick=()=>{if(S.qcm[ci]!==undefined)return;
