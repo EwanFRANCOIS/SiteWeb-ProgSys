@@ -91,7 +91,18 @@ const COURS=[
 ["Makefile",[
 "Règle : <code>cible : dépendances</code> puis ligne de commande commençant par une <b>tabulation</b>. make compare les dates de modification et ne refait que le nécessaire ; évaluation récursive de la 1re règle (ou de la cible demandée).",
 "Variables : <code>COMPILER = g++ -c -I../Include</code>, usage <code>$(COMPILER)</code>, passage en ligne de commande <code>make nom=Prog</code>. Cible <code>clean</code> sans dépendance.",
-"Bibliothèque : <code>ar -cqs ../lib/libX.a X.o</code> ; édition de liens <code>g++ -o P.exe P.o -L../lib -lX</code>. <code>-I</code> pour les en-têtes."]]
+"Bibliothèque : <code>ar -cqs ../lib/libX.a X.o</code> ; édition de liens <code>g++ -o P.exe P.o -L../lib -lX</code>. <code>-I</code> pour les en-têtes."]],
+["Processus : fork, états, wait",[
+"Un <b>processus</b> est une instance de programme en exécution, identifié par un <code>PID</code>. <code>/proc/PID</code> donne notamment <code>cmdline</code>, <code>exe</code>, <code>cwd</code> et <code>fd</code>.",
+"<code>fork()</code> crée un fils : retour <code>0</code> dans le fils, PID du fils dans le père, <code>-1</code> en erreur. Après le fork, père et fils continuent indépendamment ; l’ordre d’exécution n’est <b>pas garanti</b>.",
+"<code>getpid()</code> renvoie le PID du processus ; <code>getppid()</code> celui de son père. Le fils hérite des descripteurs, du masque et des dispositions de signaux, mais <b>pas</b> des signaux pendants du père.",
+"États : <code>R</code> prêt/en cours, <code>S</code> sleep interruptible, <code>D</code> sleep non interruptible, <code>T</code> arrêté, <code>Z</code> zombie.",
+"Un <b>zombie</b> est un fils terminé dont le père n’a pas encore récupéré le statut. <code>wait()</code> ou <code>waitpid()</code> libère l’entrée correspondante.",
+"<code>wait(&amp;status)</code> attend un fils quelconque ; <code>waitpid(pid,&amp;status,opts)</code> cible un fils. Avec <code>WNOHANG</code>, l’appel ne bloque pas et renvoie 0 si aucun fils n’a changé d’état.",
+"Statut : <code>WIFEXITED</code> + <code>WEXITSTATUS</code> (fin normale), <code>WIFSIGNALED</code> + <code>WTERMSIG</code> (signal), <code>WIFSTOPPED</code> + <code>WSTOPSIG</code>.",
+"<code>SIGCHLD</code> est envoyé au père lorsqu’un fils termine ou est stoppé. Dans le traitant : boucle <code>waitpid(-1,&amp;status,WNOHANG)</code>, en sauvegardant puis restaurant <code>errno</code>.",
+"<code>SA_NOCLDWAIT</code> : le père déclare ne pas vouloir récupérer ses fils ; cela évite les zombies.",
+"Pièges fork : ne jamais supposer l’ordre père/fils ; <code>n</code> forks réussis créent <code>2^n</code> processus au total ; si les fils se dédoublent aussi, le nombre peut devenir exponentiel."]]
 ];
 const FC=[
 ["Valeur de retour d’un appel système en échec ?","-1, et errno est positionné"],
@@ -533,7 +544,231 @@ size_t GetSizeInBytes(const string &How, const string &FileName)
     if (How == "block") return st.st_blksize;
     return st.st_size;
 }`,
-x:"Écrire <code>n</code> (octets lus) et non <code>NbBytes</code>. <code>c_str()</code> convertit un string en <code>const char *</code>."}
+x:"Écrire <code>n</code> (octets lus) et non <code>NbBytes</code>. <code>c_str()</code> convertit un string en <code>const char *</code>."},
+{t:"Processus",n:"fork(), getpid() et getppid() (TD 4, exo 1)",q:"Dans le <code>try…catch</code> du <code>main</code>, crée un fils avec <code>fork()</code>. Le père affiche son PID et celui du fils ; le fils affiche son PID et celui de son père. Gère l’échec de <code>fork()</code> et termine avec <code>return 0</code>.",
+m:`FORK(2)
+#include <unistd.h>
+pid_t fork(void);
+
+fork() creates a new process by duplicating the calling process.
+The new process is referred to as the child process.
+
+RETURN VALUE
+On success, the PID of the child is returned in the parent, and
+0 is returned in the child. On failure, -1 is returned in the
+parent, no child process is created, and errno is set.`,
+s:`int main()
+{
+    try {
+
+    }
+    catch (const CExc & e) {
+        cerr << e << endl;
+    }
+    return 0;
+}`,
+k:[["appel fork()","pid_tpidFils=fork()"],["test échec -1","if(pidFils==-1)"],["branche père pidFils>0","if(pidFils>0)"],["branche fils pidFils==0","if(pidFils==0)"],["getpid()","getpid()"],["getppid()","getppid()"]],
+c:`int main()
+{
+    try {
+        pid_t pidFils = fork();
+        if (pidFils == -1)
+            throw CExc("fork()", strerror(errno));
+
+        if (pidFils == 0)
+            cout << "Fils : " << getpid()
+                 << " de père " << getppid() << endl;
+        else
+            cout << "Père : " << getpid()
+                 << " de fils " << pidFils << endl;
+    }
+    catch (const CExc & e) {
+        cerr << e << endl;
+    }
+    return 0;
+}`,
+x:"L’ordre père/fils n’est pas garanti : le programme doit rester correct quelle que soit la chronologie. Dans le TD, utilise le wrapper <code>Fork()</code> s’il existe."},
+{t:"Processus",n:"Créer plusieurs fils et les attendre (TD 4, exo 3)",q:"Le père crée <code>NbFils</code> fils. Le <code>i</code>-ème fils dort <code>i+1</code> secondes puis se termine. Le père attend ensuite la fin de <b>tous</b> ses fils avec une boucle sur <code>wait()</code>, puis affiche « Récupération de tous les fils achevée ».",
+m:`WAIT(2)
+#include <sys/wait.h>
+pid_t wait(int *wstatus);
+
+Waits for a child process to terminate, and stores the status in
+*wstatus if it is not NULL.
+
+RETURN VALUE
+On success, returns the process ID of the terminated child;
+on error, -1 is returned, and errno is set.
+
+ECHILD: no child process remains to wait for.`,
+s:`int main(int argc, char * argv [])
+{
+    if (argc != 2) {
+        cerr << "Usage : " << argv[0] << " &lt;NbFils&gt;" << endl;
+        return 1;
+    }
+    try {
+
+    }
+    catch (const CExc & e) {
+        cerr << e << endl;
+    }
+    return 0;
+}`,
+k:[["nombre de fils argv[1]","NbFils=stoi(argv[1])"],["boucle de création","for(inti=0;i<NbFils;++i)"],["appel fork()","fork()"],["fils dort i+1 secondes","sleep(i+1)"],["fils se termine","return0"],["boucle wait()","while((pidFils=wait(&status))!=-1)"],["test ECHILD","ECHILD"],["message final","Récupérationdetouslesfilsachevée"]],
+c:`int main(int argc, char * argv [])
+{
+    if (argc != 2) {
+        cerr << "Usage : " << argv[0] << " <NbFils>" << endl;
+        return 1;
+    }
+    try {
+        unsigned NbFils = stoi(argv[1]);
+        pid_t pidFils;
+        int status;
+
+        for (unsigned i = 0; i < NbFils; ++i) {
+            pidFils = fork();
+            if (pidFils == -1)
+                throw CExc("fork()", strerror(errno));
+            if (pidFils == 0) {
+                sleep(i + 1);
+                return 0;
+            }
+        }
+
+        while ((pidFils = wait(&status)) != -1) {}
+
+        if (errno != ECHILD)
+            throw CExc("wait()", strerror(errno));
+
+        cout << "Récupération de tous les fils achevée" << endl;
+    }
+    catch (const CExc & e) {
+        cerr << e << endl;
+    }
+    return 0;
+}`,
+x:"La boucle <code>while ((pidFils = wait(&status)) != -1)</code> récupère les fils dans un ordre quelconque. Elle s’arrête quand il n’y a plus de fils : <code>errno == ECHILD</code>."},
+{t:"Processus",n:"waitpid() et analyse du statut (TD 4, exo 4)",q:"Le père crée <code>NbFils</code> fils, puis récupère le statut de chacun avec <code>waitpid()</code>. Affiche le PID du fils terminé, son code de retour s’il s’est terminé normalement, ou le signal qui l’a tué.",
+m:`WAITPID(2)
+#include <sys/wait.h>
+pid_t waitpid(pid_t pid, int *wstatus, int options);
+
+WIFEXITED(wstatus): returns true if the child terminated normally.
+WEXITSTATUS(wstatus): returns the exit status of the child.
+WIFSIGNALED(wstatus): returns true if the child was terminated by a signal.
+WTERMSIG(wstatus): returns the signal that caused the child to terminate.`,
+s:`int main(int argc, char * argv [])
+{
+    if (argc != 2) {
+        cerr << "Usage : " << argv[0] << " &lt;NbFils&gt;" << endl;
+        return 1;
+    }
+    try {
+
+    }
+    catch (const CExc & e) {
+        cerr << e << endl;
+    }
+    return 0;
+}`,
+k:[["boucle de création","for(inti=0;i<NbFils;++i)"],["appel fork()","fork()"],["attente waitpid(-1,...)","waitpid(-1,&status,0)"],["fin normale WIFEXITED","WIFEXITED(status)"],["code de retour WEXITSTATUS","WEXITSTATUS(status)"],["fin par signal WIFSIGNALED","WIFSIGNALED(status)"],["signal responsable WTERMSIG","WTERMSIG(status)"]],
+c:`int main(int argc, char * argv [])
+{
+    if (argc != 2) {
+        cerr << "Usage : " << argv[0] << " <NbFils>" << endl;
+        return 1;
+    }
+    try {
+        unsigned NbFils = stoi(argv[1]);
+        pid_t pidFils;
+        int status;
+
+        for (unsigned i = 0; i < NbFils; ++i) {
+            pidFils = fork();
+            if (pidFils == -1)
+                throw CExc("fork()", strerror(errno));
+            if (pidFils == 0) {
+                sleep(i + 1);
+                return i;
+            }
+        }
+
+        for (unsigned i = 0; i < NbFils; ++i) {
+            pidFils = waitpid(-1, &status, 0);
+            if (pidFils == -1)
+                throw CExc("waitpid()", strerror(errno));
+
+            if (WIFEXITED(status))
+                cout << "Fils " << pidFils
+                     << " terminé, code " << WEXITSTATUS(status) << endl;
+            else if (WIFSIGNALED(status))
+                cout << "Fils " << pidFils
+                     << " tué par le signal " << WTERMSIG(status) << endl;
+        }
+    }
+    catch (const CExc & e) {
+        cerr << e << endl;
+    }
+    return 0;
+}`,
+x:"<code>waitpid(-1, &status, 0)</code> attend n’importe quel fils : c’est l’équivalent de <code>wait()</code>, mais la forme permet aussi de préciser un PID ou <code>WNOHANG</code>."},
+{t:"Processus",n:"SIGCHLD : éviter les zombies (TD 4, exo 5)",q:"Écris un traitant <code>Derout(int)</code> pour <code>SIGCHLD</code> qui récupère tous les fils terminés sans rester bloqué, puis installe-le avec <code>sigaction</code>. Sauvegarde et restaure <code>errno</code>.",
+m:`SIGACTION(2)
+int sigaction(int signum, const struct sigaction *act, struct sigaction *oldact);
+
+SA_NOCLDWAIT: If signum is SIGCHLD, then children of the calling
+process are not transformed into zombies when they terminate.
+
+WAITPID(2)
+WNOHANG: return immediately if no child has exited.
+
+SIGCHLD is sent to the parent when a child terminates or stops.`,
+s:`namespace {
+
+void Derout(int)
+{
+
+}
+
+}
+
+int main()
+{
+
+}`,
+k:[["traitant Derout(int)","voidDerout(int)"],["sauvegarde errno","intsavedErrno=errno"],["boucle waitpid WNOHANG","while((pid=waitpid(-1,&status,WNOHANG))>0)"],["restauration errno","errno=savedErrno"],["sigaction SIGCHLD","sigaction(SIGCHLD,&Action,0)"],["masque vide","sigemptyset(&Action.sa_mask)"]],
+c:`namespace {
+
+void Derout(int)
+{
+    int savedErrno = errno;
+    pid_t pid;
+    int status;
+
+    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {}
+
+    errno = savedErrno;
+}
+
+}
+
+int main()
+{
+    struct sigaction Action;
+    Action.sa_handler = Derout;
+    sigemptyset(&Action.sa_mask);
+    Action.sa_flags = 0;
+
+    if (sigaction(SIGCHLD, &Action, 0) == -1)
+        throw CExc("sigaction()", strerror(errno));
+
+    // création des fils, puis travail du père...
+
+    return 0;
+}`,
+x:"Les <code>SIGCHLD</code> ne s’empilent pas : avec plusieurs fils, un seul signal peut arriver alors que plusieurs fils sont terminés. D’où la boucle <code>waitpid(..., WNOHANG)</code>. Alternative : <code>SA_NOCLDWAIT</code>."}
 ];
 function atel(v){
 S.code=S.code||{};
@@ -590,7 +825,7 @@ const tent=Object.keys(S.qcm).length,good=Object.keys(S.qcm).filter(k=>{const a=
 v.innerHTML=`<div class="card"><span class="tag">QCM du prof · question ${ci+1} / ${QCM.length} · ${good} juste(s) sur ${tent} tentée(s)</span><h3 style="margin:6px 0 10px;font-size:1.1rem">${q.q}</h3>${multi?'<p class="sub">Plusieurs réponses peuvent être justes : coche puis valide.</p>':''}<div id="o"></div><div class="row" id="vb"></div><div id="e"></div></div><div class="row"><button class="btn" id="p">← Préc.</button><button class="btn pri" id="n">Suiv. →</button><button class="btn" id="r">Réinitialiser le QCM</button></div><p class="sub">Explications rédigées à partir de tes cours Signaux et Fichiers ; ton cours sur les processus n’était pas dans les PDF, donc à recouper avec lui.</p>`;
 const reveal=ch=>{[...$("#o").children].forEach((b,i)=>{b.disabled=true;if(q.ok.includes(i))b.classList.add("ok");else if(ch.includes(i))b.classList.add("ko")});
 $("#vb").innerHTML="";
-$("#e").innerHTML=`<div class="exp"><b>${okk(ch)?"✓ Correct.":"✗ Pas tout à fait."}</b> Bonne réponse : ${q.ok.map(i=>"("+"abcd"[i]+")").join(" + ")}<ul>${q.e.map((t,i)=>`<li><b>(${"abcd"[i]}) ${q.ok.includes(i)?"✓":"✗"}${ch.includes(i)?" — ton choix":""}</b> : ${t}</li>`).join("")}</ul>${q.n?`<p>${q.n}</p>`:""}</div>`;stat()};
+$("#e").innerHTML=`<div class="exp"><b>${okk(ch)?"✓ Correct.":"✗ Pas tout à fait."}</b> Bonne réponse : ${q.ok.map(i=>"("+"abcd"[i]+")").join(" + ")}<ul>${q.e.map((t,i)=>`<li><b>("+"abcd"[i]+") ${q.ok.includes(i)?"✓":"✗"}${ch.includes(i)?" — ton choix":""}</b> : ${t}</li>`).join("")}</ul>${q.n?`<p>${q.n}</p>`:""}</div>`;stat()};
 csel=[];
 q.o.forEach((t,i)=>{const b=document.createElement("button");b.className="opt";b.textContent="("+"abcd"[i]+") "+t;
 b.onclick=()=>{if(S.qcm[ci]!==undefined)return;
